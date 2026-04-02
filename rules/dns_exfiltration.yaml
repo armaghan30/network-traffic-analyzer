@@ -1,0 +1,33 @@
+title: DNS Exfiltration Detection
+id: rule-004-dns-exfil
+status: stable
+description: Detects DNS queries with unusually long or high-entropy subdomain labels, a common indicator of DNS tunneling or data exfiltration
+author: Network Traffic Analyzer
+date: 2026/04/02
+references:
+  - https://attack.mitre.org/techniques/T1048/003/
+  - https://attack.mitre.org/techniques/T1071/004/
+tags:
+  - attack.exfiltration
+  - attack.t1048.003
+  - attack.command-and-control
+  - attack.t1071.004
+logsource:
+  category: network
+  product: pcap
+detection:
+  selection:
+    protocol: "DNS"
+  condition: selection
+  aggregation:
+    function: entropy_and_length
+    max_subdomain_length: 50
+    entropy_threshold: 3.5
+severity: high
+mitre:
+  technique_id: "T1048.003"
+  technique_name: "Exfiltration Over Unencrypted Non-C2 Protocol"
+  tactic: "Exfiltration"
+falsepositives:
+  - CDN hostnames with long hashed subdomains
+  - DKIM and SPF TXT record lookups

@@ -1,0 +1,33 @@
+title: Port Scan Detection
+id: rule-002-port-scan
+status: stable
+description: Detects a single source IP probing many destination ports on a target, indicative of network reconnaissance
+author: Network Traffic Analyzer
+date: 2026/04/02
+references:
+  - https://attack.mitre.org/techniques/T1046/
+tags:
+  - attack.discovery
+  - attack.t1046
+logsource:
+  category: network
+  product: pcap
+detection:
+  selection:
+    tcp_flags: "S"
+  condition: selection
+  aggregation:
+    group_by:
+      - src_ip
+      - dst_ip
+    function: unique_dst_ports
+    threshold: 20
+    time_window_seconds: 60
+severity: high
+mitre:
+  technique_id: "T1046"
+  technique_name: "Network Service Discovery"
+  tactic: "Discovery"
+falsepositives:
+  - Vulnerability scanners on authorized scan schedules
+  - Service discovery tools in development environments

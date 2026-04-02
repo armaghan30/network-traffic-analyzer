@@ -1,0 +1,31 @@
+title: SYN Flood Detection
+id: rule-001-syn-flood
+status: stable
+description: Detects high rate of SYN packets from a single source IP indicating a potential SYN flood DoS attack
+author: Network Traffic Analyzer
+date: 2026/04/02
+references:
+  - https://attack.mitre.org/techniques/T1498/001/
+tags:
+  - attack.impact
+  - attack.t1498.001
+logsource:
+  category: network
+  product: pcap
+detection:
+  selection:
+    tcp_flags: "S"
+  condition: selection
+  aggregation:
+    group_by: src_ip
+    function: count
+    threshold: 100
+    time_window_seconds: 10
+severity: high
+mitre:
+  technique_id: "T1498.001"
+  technique_name: "Network Denial of Service: Direct Network Flood"
+  tactic: "Impact"
+falsepositives:
+  - Legitimate high-traffic servers
+  - Load balancers initiating many connections

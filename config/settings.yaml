@@ -1,0 +1,26 @@
+## Network Traffic Analyzer - Global Settings
+
+ingestion:
+  max_packets: 500000
+  large_file_threshold_mb: 100
+
+detection:
+  syn_flood:
+    threshold: 100
+    time_window_seconds: 10
+  port_scan:
+    unique_ports_threshold: 20
+    time_window_seconds: 60
+  arp_spoof:
+    max_macs_per_ip: 1
+  dns_exfiltration:
+    max_subdomain_length: 50
+    entropy_threshold: 3.5
+  beaconing:
+    min_queries: 10
+    cv_threshold: 0.2
+    min_interval_seconds: 1
+
+dashboard:
+  default_resample_interval: "1s"
+  top_talkers_count: 10

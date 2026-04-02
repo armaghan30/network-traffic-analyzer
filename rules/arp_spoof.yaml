@@ -1,0 +1,31 @@
+title: ARP Spoofing Detection
+id: rule-003-arp-spoof
+status: stable
+description: Detects ARP replies where a single IP address is claimed by multiple MAC addresses, indicating ARP cache poisoning
+author: Network Traffic Analyzer
+date: 2026/04/02
+references:
+  - https://attack.mitre.org/techniques/T1557/002/
+tags:
+  - attack.credential-access
+  - attack.t1557.002
+logsource:
+  category: network
+  product: pcap
+detection:
+  selection:
+    protocol: "ARP"
+    arp_op: 2  # ARP reply
+  condition: selection
+  aggregation:
+    group_by: arp_src_ip
+    function: unique_macs
+    threshold: 1
+severity: critical
+mitre:
+  technique_id: "T1557.002"
+  technique_name: "Adversary-in-the-Middle: ARP Cache Poisoning"
+  tactic: "Credential Access"
+falsepositives:
+  - Network failover with virtual IP migration
+  - VRRP or HSRP routers
