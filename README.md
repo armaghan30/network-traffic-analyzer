@@ -1,6 +1,8 @@
-# Network Traffic Analyzer & Intrusion Detection Dashboard
+# Network Traffic Analyzer
 
-A Python-based network traffic analysis tool that ingests PCAP files, detects common attack patterns, maps findings to the MITRE ATT&CK framework, and displays results on an interactive Streamlit dashboard.
+A beginner-level network security project: load a **PCAP file**, turn the packets into a table, run **simple threshold-based detection rules** for common attack patterns, and explore the results in a **Streamlit dashboard**. Each alert is labelled with the matching MITRE ATT&CK technique and can be exported as JSON or CSV.
+
+It is a learning tool for packet analysis and basic detection logic, not a production intrusion detection system: it analyses saved captures offline and uses fixed thresholds.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue)
 ![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-red)
@@ -8,151 +10,112 @@ A Python-based network traffic analysis tool that ingests PCAP files, detects co
 
 ## Features
 
-### Detection Capabilities
-| Attack Pattern | Detection Method | MITRE ATT&CK |
+### Detection rules
+| Attack pattern | How it is detected | MITRE ATT&CK |
 |---|---|---|
-| SYN Flood | High-rate SYN packet counting per source IP | [T1498.001](https://attack.mitre.org/techniques/T1498/001/) - Network DoS |
-| Port Scanning | Unique destination port counting per (src, dst) pair | [T1046](https://attack.mitre.org/techniques/T1046/) - Network Service Discovery |
-| ARP Spoofing | Multiple MACs claiming the same IP via ARP replies | [T1557.002](https://attack.mitre.org/techniques/T1557/002/) - ARP Cache Poisoning |
-| DNS Exfiltration | Shannon entropy and length analysis of DNS subdomains | [T1048.003](https://attack.mitre.org/techniques/T1048/003/) - Exfiltration via DNS |
-| C2 Beaconing | Coefficient of variation analysis of DNS query intervals | [T1071.004](https://attack.mitre.org/techniques/T1071/004/) - C2 over DNS |
+| SYN flood | Counts SYN packets per source IP within a time window | [T1498.001](https://attack.mitre.org/techniques/T1498/001/) Network DoS: Direct Network Flood |
+| Port scan | Counts unique destination ports per (source, destination) pair within a time window | [T1046](https://attack.mitre.org/techniques/T1046/) Network Service Discovery |
+| ARP spoofing | Flags an IP address claimed by more than one MAC in ARP replies | [T1557.002](https://attack.mitre.org/techniques/T1557/002/) ARP Cache Poisoning |
+| DNS exfiltration | Flags long or high-entropy (Shannon entropy) DNS subdomains | [T1048.003](https://attack.mitre.org/techniques/T1048/003/) Exfiltration Over Unencrypted Non-C2 Protocol |
+| C2 beaconing | Flags DNS queries repeated at very regular intervals (low coefficient of variation) | [T1071.004](https://attack.mitre.org/techniques/T1071/004/) Application Layer Protocol: DNS |
 
-### Dashboard
-- **Traffic volume** over time (area chart)
-- **Top talkers** by packet count (bar chart)
-- **Protocol distribution** (donut chart)
-- **Alert timeline** with severity color coding (scatter plot)
-- **Port activity heatmap** for top destination ports
-- **MITRE ATT&CK coverage** summary table
-- **Filterable alert table** with full detection details
-- **Export** alerts as JSON or CSV incident reports
+Thresholds (packet counts, time windows, entropy limits) are configurable in `config/settings.yaml` without changing code.
+
+### Dashboard (Streamlit + Plotly)
+- Traffic volume over time, top talkers and protocol distribution
+- Alert timeline coloured by severity
+- Port activity heatmap for the most-used destination ports
+- MITRE ATT&CK summary of the triggered techniques
+- Filterable alert table
+- Export of alerts as JSON or CSV
 
 ### Architecture
 ```
-PCAP File → Scapy Parser → Pandas DataFrame → Detection Engine → MITRE Mapper → Dashboard
-                                                    ↑
-                                              YAML Sigma Rules
+PCAP file → Scapy parser → pandas DataFrame → detection functions → MITRE label lookup → Streamlit dashboard
+                                                   ↑
+                                     thresholds from config/settings.yaml
 ```
 
-## Quick Start
+## Quick start
 
-### 1. Install Dependencies
+### 1. Install dependencies
 ```bash
 pip install -r requirements.txt
 ```
 
-### 2. Generate Sample PCAP
-The sample PCAP contains simulated attack traffic for demonstration:
+### 2. Generate the sample PCAP
+The project includes a generator for a synthetic capture containing normal traffic plus each attack pattern:
 ```bash
 python -m scripts.generate_pcap
 ```
 
 This creates `data/sample.pcap` with:
 - Normal HTTP/DNS background traffic (~200 packets)
-- SYN flood burst (300 SYN packets in ~20 seconds)
-- Sequential port scan (ports 1-1024)
+- A SYN flood burst (300 SYN packets in ~20 seconds)
+- A sequential port scan (ports 1–1024)
 - ARP spoofing (gateway IP claimed by two MACs)
-- DNS exfiltration (high-entropy long subdomain queries)
-- C2 beaconing (periodic DNS queries every ~30 seconds)
+- DNS exfiltration (long, high-entropy subdomain queries)
+- C2 beaconing (DNS queries roughly every 30 seconds)
 
-### 3. Launch the Dashboard
+### 3. Launch the dashboard
 ```bash
 streamlit run app.py
 ```
 
-### 4. Analyze Traffic
-- Select **"Use Sample PCAP"** in the sidebar, or upload your own `.pcap` file
-- Browse the **Overview** tab for traffic statistics
-- Check the **Alerts** tab for detected threats with MITRE ATT&CK mapping
-- Use **Protocol Analysis** for deep-dive into port activity
-- **Export** alerts as JSON/CSV from the Export tab
+### 4. Analyse traffic
+- Choose **"Use Sample PCAP"** in the sidebar or upload your own `.pcap` file
+- **Overview** tab: traffic statistics
+- **Alerts** tab: detections with their MITRE ATT&CK technique
+- **Protocol Analysis** tab: port activity
+- **Export** tab: download alerts as JSON or CSV
 
-## Project Structure
+## Project structure
 ```
 ├── app.py                          # Streamlit dashboard entry point
 ├── config/
 │   └── settings.yaml               # Detection thresholds and settings
-├── rules/                          # Sigma-like YAML detection rules
-│   ├── syn_flood.yaml
-│   ├── port_scan.yaml
-│   ├── arp_spoof.yaml
-│   ├── dns_exfiltration.yaml
-│   └── beaconing.yaml
+├── rules/                          # Sigma-style YAML descriptions of each detection (documentation)
 ├── src/
-│   ├── ingest/
-│   │   └── pcap_loader.py          # PCAP file loading (Scapy)
-│   ├── enrichment/
-│   │   └── packet_to_dataframe.py  # Packet → DataFrame conversion
-│   ├── detection/
-│   │   ├── rule_engine.py          # Orchestrates all detectors
-│   │   ├── syn_flood.py            # SYN flood detection
-│   │   ├── port_scan.py            # Port scan detection
-│   │   ├── arp_spoof.py            # ARP spoofing detection
-│   │   ├── dns_exfiltration.py     # DNS exfil via entropy analysis
-│   │   └── beaconing.py            # C2 beaconing via interval analysis
-│   ├── mitre/
-│   │   └── attack_mapper.py        # MITRE ATT&CK enrichment
-│   ├── export/
-│   │   └── alert_exporter.py       # JSON/CSV export
-│   └── dashboard/
-│       ├── layout.py               # Tab layout and rendering
-│       ├── charts.py               # Plotly chart factories
-│       └── filters.py              # Sidebar filter widgets
-├── scripts/
-│   └── generate_pcap.py            # Sample PCAP generator
-├── tests/
-│   ├── test_packet_to_dataframe.py
-│   ├── test_detections.py
-│   └── test_alert_exporter.py
-├── requirements.txt
-└── README.md
+│   ├── ingest/pcap_loader.py       # PCAP loading (Scapy)
+│   ├── enrichment/packet_to_dataframe.py  # Packet → DataFrame conversion
+│   ├── detection/                  # One module per detection + rule_engine.py that runs them all
+│   ├── mitre/attack_mapper.py      # Adds MITRE ATT&CK technique details to alerts
+│   ├── export/alert_exporter.py    # JSON/CSV export
+│   └── dashboard/                  # Layout, charts and filters
+├── scripts/generate_pcap.py        # Synthetic sample PCAP generator
+└── tests/                          # pytest suite (19 tests)
 ```
 
-## Detection Rules (Sigma Format)
+**About `rules/`:** each YAML file describes one detection in a Sigma-inspired format (title, severity, MITRE technique, logic). These files are documentation. The detection logic itself is implemented in Python under `src/detection/` and reads its thresholds from `config/settings.yaml`.
 
-Detection rules are defined in YAML files under `rules/`. Each rule follows a Sigma-inspired format:
-
-```yaml
-title: SYN Flood Detection
-id: rule-001-syn-flood
-severity: high
-mitre:
-  technique_id: "T1498.001"
-  technique_name: "Network Denial of Service: Direct Network Flood"
-  tactic: "Impact"
-detection:
-  selection:
-    tcp_flags: "S"
-  aggregation:
-    group_by: src_ip
-    function: count
-    threshold: 100
-    time_window_seconds: 10
-```
-
-Thresholds can be tuned in `config/settings.yaml` without modifying code.
-
-## Running Tests
+## Running tests
 ```bash
 pytest tests/ -v
 ```
 
-## Using Your Own PCAP Files
+## Using your own PCAP files
+- Wireshark captures from your own lab (for example, a Metasploitable2 VM)
+- Public datasets such as [CICIDS2017](https://www.unb.ca/cic/datasets/ids-2017.html) or [UNSW-NB15](https://research.unsw.edu.au/projects/unsw-nb15-dataset)
+- Network-forensics CTF challenges
 
-You can analyze any PCAP file from:
-- **Wireshark** captures from your own lab (e.g., Metasploitable2)
-- **Public datasets** like [CICIDS2017](https://www.unb.ca/cic/datasets/ids-2017.html) or [UNSW-NB15](https://research.unsw.edu.au/projects/unsw-nb15-dataset)
-- **CTF challenges** involving network forensics
+Upload them through the dashboard sidebar.
 
-Upload via the dashboard sidebar or place files in the `data/` directory.
+## Tech stack
+- **Scapy**: packet parsing and PCAP ingestion
+- **pandas** / **NumPy**: data processing and statistics
+- **Streamlit** / **Plotly**: dashboard and interactive charts
+- **PyYAML**: configuration
+- **pytest**: tests
 
-## Tech Stack
-- **Scapy** - Packet parsing and PCAP ingestion
-- **Pandas** - Data transformation and analysis
-- **Streamlit** - Interactive web dashboard
-- **Plotly** - Interactive charts and visualizations
-- **PyYAML** - Sigma-like detection rule parsing
-- **NumPy** - Statistical calculations (beaconing CV analysis)
+## Limitations and future work
+- **Offline only:** analyses saved PCAP files and loads them fully into memory. It does not monitor live traffic.
+- **Simple fixed thresholds:** the rules are easy to evade and can raise false positives on busy networks. Thresholds need tuning for real traffic.
+- **Validated on synthetic data:** detections have been tested against the generated sample capture, not benchmarked on large public datasets.
+- **Limited protocol coverage:** focuses on TCP SYN, ARP and DNS patterns.
+- **Future work:** load detections directly from the YAML rules, evaluate precision and recall on CICIDS2017, add live capture, and add flow-based or ML-based anomaly detection.
+
+## Ethical use
+Only capture and analyse network traffic that you own or are explicitly authorized to monitor. Capturing other people's traffic without permission may be illegal.
 
 ## License
-MIT
+[MIT](LICENSE)
